@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0d0518">
+<title>WinChampS Party Music · reproductor</title>
+<style>
+  :root {
+    --bg:#0d0518; --panel:#2a1240; --bevel-hi:#5a2a86; --bevel-lo:#0a0416;
+    --lcd:#0a0214; --cyan:#00e5ff; --glow:rgba(0,229,255,.5);
+    --purple:#e26bff; --glow2:rgba(226,107,255,.55); --text:#e8e0ff; --dim:#9d8fc2;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { background:radial-gradient(1400px 800px at 50% -10%, #1c0b30, var(--bg)); color:var(--text);
+    font-family:"Courier New","DejaVu Sans Mono",monospace; min-height:100vh; }
+  button { font:inherit; color:inherit; background:none; border:none; cursor:pointer; }
+  #app { max-width:860px; margin:0 auto; padding:18px 18px 40px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:20px; font-weight:900; letter-spacing:2px; color:var(--cyan);
+    text-shadow:0 0 8px var(--glow),0 0 24px var(--glow); display:flex; align-items:center; }
+  h1 .w1 { color:var(--purple); text-shadow:0 0 8px var(--glow2),0 0 24px var(--glow2); }
+  h1 .tag-role { color:var(--dim); font-size:11px; letter-spacing:3px; margin-left:10px; font-weight:400; text-shadow:none; }
+  .sbolt { height:.95em; width:auto; margin-left:2px; filter:drop-shadow(0 0 6px var(--glow)); }
+  .lcd-panel { background:var(--lcd); border-radius:8px; position:relative; overflow:hidden;
+    box-shadow: inset 0 0 0 2px var(--bevel-lo), inset 0 6px 18px rgba(0,0,0,.8), 1px 1px 0 var(--bevel-hi); }
+  .lcd-panel::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg, transparent 0 2px, rgba(0,0,0,.25) 2px 4px); }
+  #roombadge { padding:8px 16px; font-size:13px; color:var(--dim); letter-spacing:2px; }
+  #roombadge b { color:var(--cyan); font-size:20px; letter-spacing:.2em; text-shadow:0 0 10px var(--glow); }
+  .cols { display:flex; gap:18px; margin-top:16px; flex-wrap:wrap; }
+  .col-main { flex:1 1 420px; min-width:0; }
+  .col-side { flex:1 1 240px; }
+  #videorow { display:flex; gap:14px; align-items:flex-start; flex-wrap:wrap; margin-top:14px; }
+  /* El reproductor NUNCA se oculta mientras suena: por defecto va en modo
+     compacto de 356x200 (el mínimo 200x200 que exigen las normas de
+     YouTube) y el botón "Ver vídeo" lo amplía a 16:9 grande. */
+  #videobox { position:relative; width:356px; max-width:100%; height:200px; background:#000; border-radius:8px; overflow:hidden; flex-shrink:0;
+    box-shadow: inset 0 0 0 2px var(--bevel-lo), 0 0 0 1px var(--bevel-hi), 0 8px 30px rgba(0,0,0,.6); }
+  #videobox.big { width:100%; height:auto; aspect-ratio:16/9; }
+  #btn-video { white-space:nowrap; }
+  .yt { position:absolute; inset:0; }
+  .yt.hidden { display:none; }
+  .yt iframe { width:100%; height:100%; }
+  #idle { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; background:#000; color:var(--dim); text-align:center; padding:16px; z-index:2; letter-spacing:1px; }
+  #idle.hidden { display:none; }
+  #idle svg { filter:drop-shadow(0 0 14px var(--glow)); }
+  #nowline { margin-top:14px; padding:14px 16px; }
+  #nowline .nl-label { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--purple); font-weight:700;
+    text-shadow:0 0 8px var(--glow2); }
+  #nowline .nl-title { font-size:18px; font-weight:700; margin-top:3px; color:var(--cyan); text-shadow:0 0 10px var(--glow); }
+  #nowline .nl-sub { color:var(--dim); font-size:12px; margin-top:3px; }
+  .eq-live { display:flex; gap:4px; align-items:flex-end; height:26px; margin-top:12px; }
+  .eq-live span { width:10px; background:var(--cyan); box-shadow:0 0 6px var(--glow); animation:eqb 1s ease-in-out infinite; }
+  .eq-live span:nth-child(2n) { background:var(--purple); box-shadow:0 0 6px var(--glow2); animation-duration:.7s; }
+  .eq-live span:nth-child(3n) { animation-duration:1.3s; }
+  .eq-live span:nth-child(4n) { animation-duration:.5s; }
+  .eq-live span:nth-child(5n) { animation-duration:.9s; animation-delay:.2s; }
+  .eq-live span:nth-child(6n) { animation-delay:.35s; }
+  @keyframes eqb { 0%,100% { height:15%; } 50% { height:100%; } }
+  #progress { height:6px; background:#1a0b2e; border-radius:3px; margin-top:12px;
+    box-shadow: inset 0 0 0 1px var(--bevel-lo); }
+  #progress-fill { height:100%; width:0; background:var(--cyan); border-radius:3px; box-shadow:0 0 10px var(--glow); }
+  #times { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); margin-top:4px; }
+  #controls { display:flex; gap:14px; margin-top:14px; align-items:center; flex-wrap:wrap; }
+  .cbtn { background:linear-gradient(180deg,var(--panel),#1c0b30); border-radius:6px; padding:10px 20px; font-weight:700;
+    letter-spacing:1px; color:var(--cyan); text-shadow:0 0 6px var(--glow);
+    box-shadow: inset 2px 2px 0 var(--bevel-hi), inset -2px -2px 0 var(--bevel-lo); }
+  .cbtn:active { box-shadow: inset -2px -2px 0 var(--bevel-hi), inset 2px 2px 0 var(--bevel-lo); }
+  .cbtn.primary { color:var(--purple); text-shadow:0 0 8px var(--glow2); }
+  .cbtn:disabled { color:#5a4a7a; text-shadow:none; }
+  .card { background:linear-gradient(160deg,var(--panel),#1c0b30); border-radius:8px; padding:14px; margin-bottom:14px;
+    box-shadow: inset 2px 2px 0 var(--bevel-hi), inset -2px -2px 0 var(--bevel-lo); }
+  .card h2 { font-size:11px; text-transform:uppercase; letter-spacing:.22em; color:var(--purple);
+    text-shadow:0 0 8px var(--glow2); margin-bottom:10px; }
+  #qrbox { display:flex; gap:14px; align-items:center; }
+  #qr { background:#fff; padding:8px; border-radius:6px; width:132px; height:132px; flex-shrink:0;
+    box-shadow:0 0 14px var(--glow); }
+  #qr img, #qr canvas { width:100%!important; height:100%!important; }
+  #qrurl { font-size:11px; color:var(--dim); word-break:break-all; margin-top:6px; }
+  .qrow { display:flex; gap:10px; align-items:center; padding:7px 0; border-bottom:1px solid #241238; }
+  .qrow:last-child { border-bottom:none; }
+  .qrow img { width:44px; height:44px; border-radius:4px; object-fit:cover; background:#1a0b2e; flex-shrink:0; }
+  .qrow .q-meta { min-width:0; }
+  .qrow .q-title { font-size:12px; font-weight:700; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .qrow .q-sub { font-size:11px; color:var(--dim); margin-top:1px; }
+  .qrow .q-num { color:var(--dim); font-size:12px; width:20px; flex-shrink:0; }
+  .qrow.next .q-title { color:var(--cyan); text-shadow:0 0 8px var(--glow); }
+  .notice { background:#2a1408; border:1px solid #6b4d16; color:#f0c46c; border-radius:6px; padding:10px 12px;
+    font-size:12px; margin-top:14px; letter-spacing:1px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1><span class="w1">WIN</span>CHAMP<svg class="sbolt" viewBox="0 0 72 90"><polygon points="44,2 10,50 30,50 24,88 62,36 40,36" fill="#00e5ff"/></svg><span class="tag-role">PARTY MUSIC</span></h1>
+    <div id="roombadge" class="lcd-panel">SALA <b id="roomcode"></b></div>
+  </header>
+  <div class="cols">
+    <div class="col-main">
+      <div id="nowline" class="lcd-panel">
+        <div class="nl-label" id="nl-label">Esperando</div>
+        <div class="nl-title" id="nl-title">Nada sonando todavía</div>
+        <div class="nl-sub" id="nl-sub"></div>
+        <div class="eq-live"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div id="progress"><div id="progress-fill"></div></div>
+      <div id="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
+      <div id="videorow">
+        <div id="videobox">
+          <div class="yt hidden" id="yt"></div>
+          <div id="idle">
+            <svg width="44" height="56" viewBox="0 0 72 90"><polygon points="44,2 10,50 30,50 24,88 62,36 40,36" fill="#00e5ff"/></svg>
+            <div>La cola está vacía.</div>
+            <div>Los invitados escanean el QR y piden canciones.</div>
+          </div>
+        </div>
+        <button class="cbtn" id="btn-video">Ver vídeo</button>
+      </div>
+      <div id="controls">
+        <button class="cbtn primary" id="btn-start">Empezar</button>
+        <button class="cbtn" id="btn-skip">Saltar</button>
+        <button class="cbtn" id="btn-playpause">Pausa</button>
+      </div>
+      <div class="notice" id="mixnote">Mientras suena, el vídeo va en la mini pantalla de arriba, siempre visible (normas de YouTube); pulsa "Ver vídeo" para verlo grande. Transición suave: baja el volumen, carga la siguiente y sube, en el mismo reproductor. Mezcla por género (Last.fm), artista y persona. Los invitados votan ⚡ para saltar.</div>
+    </div>
+    <div class="col-side">
+      <div class="card">
+        <h2>Invitados</h2>
+        <div id="qrbox">
+          <div id="qr"></div>
+          <div>
+            <div style="font-size:14px;font-weight:600">Escanea para pedir</div>
+            <div id="qrurl"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>A continuación (orden mezclado)</h2>
+        <div id="nextlist"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="shared.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+'use strict';
+var S = JukeboxShared;
+var CFG = window.JUKEBOX_CONFIG || {};
+
+/* ---------- sala ---------- */
+var room = (localStorage.getItem('mf-player-room') || '').toUpperCase();
+if (!room) { room = S.roomCode(); localStorage.setItem('mf-player-room', room); }
+document.getElementById('roomcode').textContent = room;
+
+var guestUrl = location.href.replace(/player\.html.*$/, 'index.html') + '?room=' + room;
+document.getElementById('qrurl').textContent = guestUrl;
+if (window.QRCode) {
+  new QRCode(document.getElementById('qr'), { text: guestUrl, width: 132, height: 132, correctLevel: QRCode.CorrectLevel.M });
+} else {
+  document.getElementById('qr').innerHTML = '<div style="color:#000;font-size:11px;padding:6px">Sin QR (sin conexión al CDN). Usa la URL:</div>';
+}
+
+var bus = S.createBus(room, 'player', CFG);
+var state = { queue: [], now: null, skipVotes: {} };
+var recentChannels = [], recentGenres = [];
+var lastChannel = null, lastGuest = null, lastGenre = null;
+var VOTES_TO_SKIP = CFG.votesToSkip || 3;
+
+/* ---------- tamaño del vídeo (compacto por defecto, grande con el botón) ---------- */
+var videobox = document.getElementById('videobox');
+function setVideoBig(big) {
+  videobox.classList.toggle('big', big);
+  document.getElementById('btn-video').textContent = big ? 'Vídeo compacto' : 'Ver vídeo';
+}
+document.getElementById('btn-video').addEventListener('click', function () {
+  setVideoBig(!videobox.classList.contains('big'));
+});
+if (/[?&]video=1/.test(location.search)) setVideoBig(true);
+
+/* ---------- reproductor YouTube: UNO solo, visible (normas de YouTube) ----------
+   Las normas oficiales no permiten más de un reproductor sonando a la vez
+   ni reproducir en uno oculto, así que la transición es secuencial: baja
+   el volumen de la canción actual, carga la siguiente en el MISMO
+   reproductor y sube el volumen. Nunca suenan dos a la vez. */
+var FADE_MS = 1500; // bajada y subida de volumen entre canciones
+var player = null;
+var ytApiReady = false, ytLoading = false;
+var started = false; // hubo gesto del usuario
+var transitioning = false, pendingFadeIn = false, progressTimer = null;
+
+function loadYT(cb) {
+  if (ytApiReady) return cb();
+  if (ytLoading) { var iv = setInterval(function () { if (ytApiReady) { clearInterval(iv); cb(); } }, 100); return; }
+  ytLoading = true;
+  window.onYouTubeIframeAPIReady = function () { ytApiReady = true; cb(); };
+  var s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(s);
+}
+function makePlayer() {
+  return new YT.Player('yt', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 0, rel: 0, playsinline: 1, controls: 0 },
+    events: {
+      onStateChange: function (e) {
+        if (e.data === YT.PlayerState.ENDED) { if (!transitioning) advance(); }
+        if (e.data === YT.PlayerState.PLAYING) {
+          renderNow();
+          if (pendingFadeIn) { pendingFadeIn = false; rampVolume(0, 100, FADE_MS, null); }
+        }
+      },
+      onError: function (e) {
+        if (e.data === 100 || e.data === 101 || e.data === 150) { transitioning = false; pendingFadeIn = false; advance(); } // no reproducible: saltar
+        else if (e.data === 153) setLabel('YouTube pide que la página se sirva por http(s).');
+      }
+    }
+  });
+}
+function ensurePlayer(cb) {
+  loadYT(function () {
+    if (!player) player = makePlayer();
+    var iv = setInterval(function () {
+      if (player.getPlayerState) { clearInterval(iv); cb(); }
+    }, 150);
+  });
+}
+function rampVolume(fromV, toV, ms, done) {
+  var t0 = Date.now();
+  var iv = setInterval(function () {
+    var k = Math.min(1, (Date.now() - t0) / ms);
+    try { player.setVolume(Math.round(fromV + (toV - fromV) * k)); } catch (e) {}
+    if (k >= 1) { clearInterval(iv); if (done) done(); }
+  }, 100);
+}
+
+function setLabel(t) { document.getElementById('nl-label').textContent = t; }
+
+/* ---------- orden mezclado de la cola ---------- */
+function mixedOrder(queue, now) {
+  var rest = queue.slice();
+  var out = [];
+  var lc = now ? now.channel : lastChannel;
+  var lg = now ? now.addedBy : lastGuest;
+  var lge = now ? (now.genre || lastGenre) : lastGenre;
+  var recent = recentChannels.slice();
+  var recentG = recentGenres.slice();
+  while (rest.length) {
+    var i = S.pickNext(rest, lc, lg, recent, lge, recentG);
+    var t = rest.splice(i, 1)[0];
+    out.push(t);
+    recent.unshift(t.channel); recent = recent.slice(0, 3);
+    if (t.genre) { recentG.unshift(t.genre); recentG = recentG.slice(0, 3); }
+    lc = t.channel; lg = t.addedBy; if (t.genre) lge = t.genre;
+  }
+  return out;
+}
+
+/* ---------- reproducción ---------- */
+function beginEntry(entry) {
+  document.getElementById('idle').classList.add('hidden');
+  document.getElementById('yt').classList.remove('hidden'); // visible ANTES de reproducir
+  bus.clearVotes();
+  bus.advanceDone(entry.key); // sale de la cola al empezar a sonar
+  pendingFadeIn = true; // cuando empiece a sonar, el volumen sube de 0 a 100
+  try { player.setVolume(0); } catch (e) {}
+  player.loadVideoById(entry.id);
+  bus.setNow(entry);
+  renderNow();
+}
+
+function advance() {
+  var now = state.now;
+  if (now) {
+    lastChannel = now.channel; lastGuest = now.addedBy;
+    recentChannels.unshift(now.channel);
+    recentChannels = recentChannels.slice(0, 3);
+    if (now.genre) { lastGenre = now.genre; recentGenres.unshift(now.genre); recentGenres = recentGenres.slice(0, 3); }
+  }
+  bus.clearVotes();
+  var ordered = mixedOrder(state.queue, null);
+  if (!ordered.length) {
+    state.now = null;
+    bus.setNow(null);
+    try { player.stopVideo(); } catch (e) {}
+    document.getElementById('yt').classList.add('hidden');
+    document.getElementById('idle').classList.remove('hidden');
+    setLabel('Esperando');
+    document.getElementById('nl-title').textContent = 'Nada sonando todavía';
+    document.getElementById('nl-sub').textContent = '';
+    return;
+  }
+  fadeTo(ordered[0]);
+}
+
+function fadeTo(entry) {
+  if (transitioning) return;
+  transitioning = true;
+  // transición secuencial: termina de bajar la actual y DESPUÉS carga la
+  // siguiente en el mismo reproductor. En ningún momento hay dos sonando.
+  rampVolume(100, 0, FADE_MS, function () {
+    transitioning = false;
+    try { player.stopVideo(); } catch (e) {}
+    beginEntry(entry);
+  });
+}
+
+function renderNow() {
+  var n = state.now;
+  if (!n) return;
+  setLabel('Sonando ahora');
+  document.getElementById('nl-title').textContent = n.title;
+  var sub = n.channel + (n.addedBy ? ' · la pidió ' + n.addedBy : '');
+  if (n.genre) sub += ' · ' + n.genre;
+  var votes = state.skipVotes ? Object.keys(state.skipVotes).length : 0;
+  if (votes > 0) sub += ' · ⚡ ' + votes + '/' + VOTES_TO_SKIP + ' para saltar';
+  document.getElementById('nl-sub').textContent = sub;
+}
+
+function renderQueue() {
+  var list = document.getElementById('nextlist');
+  list.innerHTML = '';
+  var ordered = mixedOrder(state.queue, state.now);
+  if (!ordered.length) {
+    list.innerHTML = '<div style="color:var(--dim);font-size:13px">Cola vacía.</div>';
+    return;
+  }
+  ordered.forEach(function (t, i) {
+    var d = document.createElement('div');
+    d.className = 'qrow' + (i === 0 ? ' next' : '');
+    d.innerHTML = '<span class="q-num">' + (i + 1) + '</span>' +
+      '<img src="' + S.esc(t.thumb || '') + '" alt="" loading="lazy">' +
+      '<div class="q-meta"><div class="q-title">' + S.esc(t.title) + '</div>' +
+      '<div class="q-sub">' + S.esc(t.channel) + (t.addedBy ? ' · ' + S.esc(t.addedBy) : '') + '</div></div>';
+    list.appendChild(d);
+  });
+}
+
+bus.onState(function (st) {
+  var hadNow = state.now;
+  state = st;
+  renderQueue();
+  if (st.now) renderNow();
+  // votación para saltar la canción actual
+  var vcount = st.skipVotes ? Object.keys(st.skipVotes).length : 0;
+  if (started && st.now && vcount >= VOTES_TO_SKIP) { advance(); return; }
+  // Si no suena nada y hay cola, arrancar (tras el gesto inicial)
+  if (started && !st.now && st.queue.length && !transitioning) {
+    var ordered = mixedOrder(st.queue, null);
+    beginEntry(ordered[0]);
+  }
+});
+
+/* ---------- progreso y transición al final ---------- */
+progressTimer = setInterval(function () {
+  if (!started || !state.now) return;
+  if (!player || !player.getCurrentTime) return;
+  var cur = player.getCurrentTime() || 0, dur = player.getDuration() || 0;
+  document.getElementById('t-cur').textContent = S.fmtDur(cur);
+  document.getElementById('t-dur').textContent = S.fmtDur(dur);
+  if (dur > 0) document.getElementById('progress-fill').style.width = (cur / dur * 100) + '%';
+  // empezar la bajada de volumen justo antes del final en canciones largas
+  if (dur > 30 && dur - cur <= (FADE_MS / 1000 + 0.5) && !transitioning) advance();
+}, 500);
+
+/* ---------- botones ---------- */
+document.getElementById('btn-start').addEventListener('click', function () {
+  started = true;
+  ensurePlayer(function () {
+    document.getElementById('btn-start').textContent = 'En marcha';
+    document.getElementById('btn-start').disabled = true;
+    if (!state.now && state.queue.length) {
+      beginEntry(mixedOrder(state.queue, null)[0]);
+    }
+  });
+});
+document.getElementById('btn-skip').addEventListener('click', function () {
+  if (state.now) advance();
+});
+document.getElementById('btn-playpause').addEventListener('click', function () {
+  if (!player || !player.getPlayerState) return;
+  if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+});
+</script>
+</body>
+</html>

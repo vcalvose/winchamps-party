@@ -1,0 +1,52 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+
+        "queue": {
+          ".indexOn": "ts",
+          "$key": {
+            ".write": "auth != null && root.child('rooms/'+$room+'/meta/createdBy').exists() && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && (data.child('uid').val() === auth.uid || root.child('rooms/'+$room+'/meta/createdBy').val() === auth.uid)))",
+            ".validate": "newData.hasChildren(['id','title','channel','addedBy','uid','ts']) && newData.child('id').isString() && newData.child('id').val().length > 0 && newData.child('id').val().length <= 20 && newData.child('title').isString() && newData.child('title').val().length > 0 && newData.child('title').val().length <= 200 && newData.child('channel').isString() && newData.child('channel').val().length <= 100 && (!newData.hasChild('thumb') || (newData.child('thumb').isString() && newData.child('thumb').val().length <= 300)) && (!newData.hasChild('dur') || (newData.child('dur').isNumber() && newData.child('dur').val() >= 0 && newData.child('dur').val() <= 43200)) && (!newData.hasChild('genre') || (newData.child('genre').isString() && newData.child('genre').val().length <= 60)) && newData.child('addedBy').isString() && newData.child('addedBy').val().length > 0 && newData.child('addedBy').val().length <= 30 && newData.child('uid').val() === auth.uid && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 10000 && newData.child('ts').val() >= now - 600000 && (!root.child('rooms/'+$room+'/meta/count').exists() || root.child('rooms/'+$room+'/meta/count').val() < 300) && root.child('rooms/'+$room+'/ratelimit/'+auth.uid+'/ts').val() === newData.child('ts').val()"
+          }
+        },
+
+        "ratelimit": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['ts']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 10000 && (!data.child('ts').exists() || newData.child('ts').val() >= data.child('ts').val() + 3000)"
+          }
+        },
+
+        "skipvotes": {
+          ".write": "auth != null && root.child('rooms/'+$room+'/meta/createdBy').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('rooms/'+$room+'/meta/createdBy').exists()",
+            ".validate": "newData.val() === true"
+          }
+        },
+
+        "now": {
+          ".write": "auth != null && root.child('rooms/'+$room+'/meta/createdBy').val() === auth.uid",
+          ".validate": "newData.hasChildren(['id','title']) && newData.child('id').isString() && newData.child('id').val().length <= 20 && newData.child('title').isString() && newData.child('title').val().length <= 200"
+        },
+
+        "meta": {
+          "createdBy": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "count": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 300"
+          },
+          "$other": { ".write": false }
+        },
+
+        "$other": { ".write": false }
+      }
+    },
+    "$other": { ".read": false, ".write": false }
+  }
+}

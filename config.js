@@ -15,7 +15,7 @@ window.JUKEBOX_CONFIG = {
        https://TU-USUARIO.github.io/*  (en Google Cloud → Credenciales).
      - Si la dejas vacía, el buscador funciona en modo demo (canciones
        de muestra) y se pueden pegar enlaces de YouTube directamente. */
-  youtubeApiKey: 'AIzaSyCT6uOhHNfIJoTM0mldQBgDD7LlZrE-2L0',
+  youtubeApiKey: 'xxxxxxxxxxxxxxxxxxxxxxxxxx',
 
   /* 2) FIREBASE (la cola compartida en tiempo real)
      - Crea un proyecto gratis en https://console.firebase.google.com/
@@ -31,14 +31,14 @@ window.JUKEBOX_CONFIG = {
     projectId: 'winchamps-b1bb9',
     storageBucket: 'winchamps-b1bb9.firebasestorage.app',
     messagingSenderId: '1029661322325',
-    appId: '1:1029661322325:web:bdfe1206edca76a1fbb8dc'
+    appId: 'xxxxxxxxxxxxxxxxxxxxxxxx'
   },
 
   /* 3) LAST.FM (opcional: mezcla por GÉNERO real)
      - Consigue una API key gratis en https://www.last.fm/api/account/create
      - Pégala aquí. Si la dejas vacía, la mezcla sigue funcionando por
        artista/canal y por persona, sin géneros. */
-  lastFmApiKey: '9271c432c6cd09eb8d45d04f78fca99f',
+  lastFmApiKey: 'xxxxxxxxxxxxxxxxxxxxxxxxxx',
 
   /* 4) VOTOS PARA SALTAR la canción que suena (los invitados votan ⚡) */
   votesToSkip: 3,

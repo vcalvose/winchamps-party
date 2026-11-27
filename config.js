@@ -24,21 +24,15 @@ window.JUKEBOX_CONFIG = {
      - Si lo dejas en null, la app funciona en MODO LOCAL: reproductor
        e invitados tienen que estar en pestañas del mismo navegador
        (solo sirve para probar). */
-  // Import the functions you need from the SDKs you need
-	import { initializeApp } from "firebase/app";
-	// TODO: Add SDKs for Firebase products that you want to use
-	// https://firebase.google.com/docs/web/setup#available-libraries
-
-	// Your web app's Firebase configuration
-	const firebaseConfig = {
-	  apiKey: "AIzaSyCysAY_Qe8I0EZwjKpcvkfHTXLMlq_IuRc",
-	  authDomain: "winchamps-b1bb9.firebaseapp.com",
-	  databaseURL: "https://winchamps-b1bb9-default-rtdb.europe-west1.firebasedatabase.app",
-	  projectId: "winchamps-b1bb9",
-	  storageBucket: "winchamps-b1bb9.firebasestorage.app",
-	  messagingSenderId: "1029661322325",
-	  appId: "1:1029661322325:web:bdfe1206edca76a1fbb8dc"
-	};
+  firebase: {
+    apiKey: 'AIzaSyCysAY_Qe8I0EZwjKpcvkfHTXLMlq_IuRc',
+    authDomain: 'winchamps-b1bb9.firebaseapp.com',
+    databaseURL: 'https://winchamps-b1bb9-default-rtdb.europe-west1.firebasedatabase.app',
+    projectId: 'winchamps-b1bb9',
+    storageBucket: 'winchamps-b1bb9.firebasestorage.app',
+    messagingSenderId: '1029661322325',
+    appId: '1:1029661322325:web:bdfe1206edca76a1fbb8dc'
+  },
 
   /* 3) LAST.FM (opcional: mezcla por GÉNERO real)
      - Consigue una API key gratis en https://www.last.fm/api/account/create

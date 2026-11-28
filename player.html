@@ -520,15 +520,43 @@ document.getElementById('hostq').addEventListener('keydown', function (e) { if (
 function loadLists() { try { return JSON.parse(localStorage.getItem('mf-playlists') || '{}'); } catch (e) { return {}; } }
 function saveLists(l) { localStorage.setItem('mf-playlists', JSON.stringify(l)); }
 /* Las reglas de Firebase exigen 3 s entre altas del mismo usuario: al
-   cargar una lista las canciones entran espaciadas (en modo local, al momento). */
-function addListTracks(tracks) {
-  var i = 0;
+   cargar una lista las canciones entran ESPACIADAS y de una en una (en
+   modo local, casi al momento). El progreso se ve en la línea de estado
+   de "Mis listas" y cualquier error se muestra ahí (antes los fallos
+   eran silenciosos y parecía que el botón no hacía nada). */
+var listLoading = false;
+function addListTracks(tracks, statusEl) {
+  if (listLoading) {
+    if (statusEl) statusEl.textContent = 'Ya se está cargando una lista, espera a que termine.';
+    return;
+  }
+  listLoading = true;
+  var delay = bus.mode === 'firebase' ? 3100 : 40;
+  var i = 0, failed = 0;
+  function tick() {
+    if (statusEl) statusEl.textContent = 'Cargando lista en la cola: ' + i + '/' + tracks.length
+      + (bus.mode === 'firebase' ? ' (una cada ~3 s, límite de la sala)' : '') + '…';
+  }
+  tick();
   (function step() {
-    if (i >= tracks.length) return;
+    if (i >= tracks.length) {
+      listLoading = false;
+      if (statusEl) statusEl.textContent = failed
+        ? 'Lista cargada: ' + (tracks.length - failed) + '/' + tracks.length + ' (' + failed + ' no entraron).'
+        : 'Lista cargada: ' + tracks.length + ' canciones en la cola.';
+      return;
+    }
     var t = tracks[i++];
     bus.add({ id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur, genre: t.genre, addedBy: t.addedBy || 'Anfitrión' })
-      .catch(function () {});
-    setTimeout(step, bus.mode === 'firebase' ? 3300 : 60);
+      .then(function () { tick(); if (i >= tracks.length) step(); else setTimeout(step, delay); })
+      .catch(function (e) {
+        var m = (e && e.message) || 'error desconocido';
+        if (/unos segundos/.test(m)) { i--; setTimeout(step, 3400); return; } // límite de ritmo: reintenta la misma
+        failed++;
+        listLoading = false;
+        if (statusEl) statusEl.textContent = 'La carga se paró en la canción ' + i + ': ' + m
+          + (failed === 1 && i === 1 ? ' (si dice que la cola está llena, pulsa "Reiniciar" y vuelve a intentarlo)' : '');
+      });
   })();
 }
 function renderLists() {
@@ -547,7 +575,7 @@ function renderLists() {
       '<div class="q-sub">' + lists[n].length + ' canciones</div></div>';
     var b = document.createElement('button');
     b.className = 'cbtn hbtn'; b.textContent = 'A cola';
-    b.addEventListener('click', function () { addListTracks(lists[n]); });
+    b.addEventListener('click', function () { addListTracks(lists[n], document.getElementById('importmsg')); });
     var x = document.createElement('button');
     x.className = 'cbtn hbtn'; x.textContent = '✕';
     x.addEventListener('click', function () { var l = loadLists(); delete l[n]; saveLists(l); renderLists(); });

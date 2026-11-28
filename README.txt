@@ -259,6 +259,10 @@ NOVEDADES v5 (28 nov 2026)
      que lleva "list=...") y pulsa "Importar". Si escribes un nombre
      en "Nombre de la lista" se usa ese; si no, el título de YouTube.
    - Se guarda como una lista más: luego "A cola" la carga.
+     OJO: con Firebase las canciones entran de una en una, una cada
+     ~3 segundos (límite de seguridad de la sala). Verás el contador
+     "Cargando lista en la cola: X/Y…" en "Mis listas": es normal.
+     Una lista de 100 canciones tarda unos 5-6 minutos en entrar.
    - Con tu API key: hasta 200 canciones por lista (usa cuota de la
      API, unas 10 unidades por lista; el límite diario es 10.000).
    - Sin clave (Invidious): funciona hoy, pero depende de que la

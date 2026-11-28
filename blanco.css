@@ -1,0 +1,30 @@
+/* WinChampS · tema "blanco": claro y minimal, para pantallas con mucha luz.
+   Se activa con  theme: 'blanco'  en config.js  (o ?theme=blanco en la URL). */
+:root {
+  --bg:#f5f5f7; --panel:#ffffff; --bevel-hi:#e5e5ea; --bevel-lo:#d8d8dd;
+  --lcd:#ffffff; --cyan:#fa2d48; --glow:transparent;
+  --purple:#c81e3a; --glow2:transparent; --text:#1c1c1e; --dim:#8e8e93;
+}
+body { background:var(--bg);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+.lcd-panel { box-shadow:0 1px 4px rgba(0,0,0,.08); border:1px solid #e5e5ea; }
+.lcd-panel::after { display:none; }
+.card { background:#ffffff; box-shadow:0 1px 4px rgba(0,0,0,.08); border:1px solid #e5e5ea; }
+.brand h1 { letter-spacing:-1px; }
+.btn-bevel, .cbtn { background:#eeeeF2; box-shadow:none; border-radius:500px;
+  color:#1c1c1e; text-shadow:none; border:1px solid #e0e0e5; }
+.btn-bevel:active, .cbtn:active { transform:scale(.97); }
+.cbtn.primary, #qgo { background:#fa2d48; color:#ffffff; border-color:#fa2d48; }
+.cbtn:disabled, .addbtn:disabled { color:#b5b5ba; }
+.searchbox input { background:#eeeeF2; box-shadow:none; color:#1c1c1e; text-shadow:none; }
+.searchbox input::placeholder { color:#a5a5aa; }
+.track:hover { background:#f0f0f3; }
+.track, .qrow { border-bottom-color:#ececf0; }
+.track img, .qrow img, .now img { background:#eeeeF2; }
+.qrow.next .q-title { color:#fa2d48; text-shadow:none; }
+#nowline .nl-title, .now .n-title { color:#1c1c1e; text-shadow:none; }
+.notice { background:#fff4e5; border-color:#ffd9a0; color:#8a6d3b; }
+.notice.warn { background:#fdecea; border-color:#f5b7b1; color:#a93226; }
+#toast { background:#1c1c1e; color:#ffffff; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+.spinner { border-color:#d8d8dd; border-top-color:#fa2d48; }
+.eq-live span { box-shadow:none; }

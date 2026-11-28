@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d0518">
 <title>WinChampS Party Music · reproductor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <style>
   :root {
     --bg:#0d0518; --panel:#2a1240; --bevel-hi:#5a2a86; --bevel-lo:#0a0416;
@@ -12,6 +13,7 @@
     --purple:#e26bff; --glow2:rgba(226,107,255,.55); --text:#e8e0ff; --dim:#9d8fc2;
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  .sbolt polygon, #idle svg polygon { fill:var(--cyan); }
   body { background:radial-gradient(1400px 800px at 50% -10%, #1c0b30, var(--bg)); color:var(--text);
     font-family:"Courier New","DejaVu Sans Mono",monospace; min-height:100vh; }
   button { font:inherit; color:inherit; background:none; border:none; cursor:pointer; }
@@ -87,14 +89,39 @@
   .qrow .q-sub { font-size:11px; color:var(--dim); margin-top:1px; }
   .qrow .q-num { color:var(--dim); font-size:12px; width:20px; flex-shrink:0; }
   .qrow.next .q-title { color:var(--cyan); text-shadow:0 0 8px var(--glow); }
+  .hidden { display:none !important; }
+  #btn-mode { padding:8px 14px; font-size:12px; }
+  #hostrow { display:flex; gap:8px; margin-bottom:10px; }
+  #hostrow input { flex:1; min-width:0; background:var(--lcd); border:none; border-radius:6px; padding:10px 12px;
+    color:var(--cyan); outline:none; font:inherit;
+    box-shadow: inset 0 0 0 2px var(--bevel-lo), inset 0 4px 12px rgba(0,0,0,.7), 1px 1px 0 var(--bevel-hi); }
+  #hostrow input::placeholder { color:#5a4a7a; }
+  .hbtn { padding:6px 12px; font-size:12px; flex-shrink:0; }
   .notice { background:#2a1408; border:1px solid #6b4d16; color:#f0c46c; border-radius:6px; padding:10px 12px;
     font-size:12px; margin-top:14px; letter-spacing:1px; }
 </style>
+<script src="config.js"></script>
+<script>
+/* Tema visual opcional: theme:'spotify' en config.js o ?theme=spotify en la
+   URL (la URL manda, para probar sin tocar nada). Carga themes/<tema>.css
+   tras los estilos base; sin tema, el diseño neón de siempre. */
+(function () {
+  var m = location.search.match(/[?&]theme=([a-zA-Z0-9-]+)/);
+  var t = (m && m[1]) || (window.JUKEBOX_CONFIG || {}).theme || '';
+  t = String(t).toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(t)) return;
+  var l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'themes/' + t + '.css';
+  document.head.appendChild(l);
+})();
+</script>
 </head>
 <body>
 <div id="app">
   <header>
     <h1><span class="w1">WIN</span>CHAMP<svg class="sbolt" viewBox="0 0 72 90"><polygon points="44,2 10,50 30,50 24,88 62,36 40,36" fill="#00e5ff"/></svg><span class="tag-role">PARTY MUSIC</span></h1>
+    <button class="cbtn" id="btn-mode">Modo: Party</button>
     <div id="roombadge" class="lcd-panel">SALA <b id="roomcode"></b></div>
   </header>
   <div class="cols">
@@ -126,7 +153,7 @@
       <div class="notice" id="mixnote">Mientras suena, el vídeo va en la mini pantalla de arriba, siempre visible (normas de YouTube); pulsa "Ver vídeo" para verlo grande. Transición suave: baja el volumen, carga la siguiente y sube, en el mismo reproductor. Mezcla por género (Last.fm), artista y persona. Los invitados votan ⚡ para saltar.</div>
     </div>
     <div class="col-side">
-      <div class="card">
+      <div class="card" id="card-qr">
         <h2>Invitados</h2>
         <div id="qrbox">
           <div id="qr"></div>
@@ -136,6 +163,22 @@
           </div>
         </div>
       </div>
+      <div class="card hidden" id="card-search">
+        <h2>Buscar y añadir (anfitrión)</h2>
+        <div id="hostrow">
+          <input id="hostq" type="search" placeholder="Busca una canción…">
+          <button class="cbtn" id="hostgo">Buscar</button>
+        </div>
+        <div id="hostresults"></div>
+      </div>
+      <div class="card hidden" id="card-lists">
+        <h2>Mis listas</h2>
+        <div id="hostrow">
+          <input id="listname" type="text" placeholder="Nombre de la lista…">
+          <button class="cbtn" id="savelist">Guardar cola</button>
+        </div>
+        <div id="listrows"></div>
+      </div>
       <div class="card">
         <h2>A continuación (orden mezclado)</h2>
         <div id="nextlist"></div>
@@ -143,7 +186,38 @@
     </div>
   </div>
 </div>
-<script src="config.js"></script>
+<script>
+/* Aviso visible si config.js no ha cargado (casi siempre por un error de
+   sintaxis al pegar las claves) o si Firebase está a medias. Antes la app
+   caía en silencio al modo local y la cola no se compartía con nadie. */
+(function () {
+  var msg = null, cfg = window.JUKEBOX_CONFIG;
+  if (typeof cfg === 'undefined') {
+    msg = 'ERROR EN config.js: el archivo no se ha cargado, casi seguro por un error de sintaxis al editarlo '
+        + '(cada valor va entre comillas simples y cada línea termina en coma). Mientras tanto la app funciona '
+        + 'en MODO LOCAL de pruebas: la cola NO se comparte con los invitados. Corrige config.js, súbelo y recarga.';
+  } else if (cfg.firebase) {
+    var fb = cfg.firebase;
+    if (!fb.apiKey || !fb.databaseURL || String(fb.apiKey).indexOf('AIza') !== 0
+        || String(fb.databaseURL).indexOf('tu-proyecto') !== -1) {
+      msg = 'config.js: la configuración de Firebase está incompleta o tiene valores de ejemplo. '
+          + 'La app funciona en MODO LOCAL: la cola NO se comparte con los invitados. '
+          + 'Revisa apiKey, authDomain y databaseURL (README, paso 2).';
+    }
+  }
+  if (msg) {
+    var paint = function () {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#4a0d2e;'
+        + 'border:2px solid #ff4d6d;color:#ffd9e0;padding:12px 14px;border-radius:8px;'
+        + 'font:13px/1.5 "Courier New",monospace;white-space:pre-wrap;box-shadow:0 6px 24px rgba(0,0,0,.6);';
+      d.textContent = '\u26A0 ' + msg;
+      document.body.appendChild(d);
+    };
+    if (document.body) paint(); else document.addEventListener('DOMContentLoaded', paint);
+  }
+})();
+</script>
 <script src="shared.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
@@ -202,9 +276,12 @@ function loadYT(cb) {
   document.head.appendChild(s);
 }
 function makePlayer() {
+  var pv = { autoplay: 0, rel: 0, playsinline: 1, controls: 0 };
+  // 'origin' evita el aviso de consola sobre postMessage entre orígenes
+  if (location.origin && location.origin.indexOf('http') === 0) pv.origin = location.origin;
   return new YT.Player('yt', {
     width: '100%', height: '100%',
-    playerVars: { autoplay: 0, rel: 0, playsinline: 1, controls: 0 },
+    playerVars: pv,
     events: {
       onStateChange: function (e) {
         if (e.data === YT.PlayerState.ENDED) { if (!transitioning) advance(); }
@@ -260,16 +337,28 @@ function mixedOrder(queue, now) {
 }
 
 /* ---------- reproducción ---------- */
+/* Guarda anti-reentrada: en modo local los emit() del bus son SÍNCRONOS,
+   así que cada llamada al bus dentro de beginEntry dispara onState a mitad
+   del arranque (con now aún a null) y onState volvía a llamar a beginEntry:
+   recursión infinita ("Maximum call stack size exceeded"). Con la guarda,
+   las llamadas anidadas se ignoran y el arranque termina una sola vez. */
+var startingEntry = false;
 function beginEntry(entry) {
-  document.getElementById('idle').classList.add('hidden');
-  document.getElementById('yt').classList.remove('hidden'); // visible ANTES de reproducir
-  bus.clearVotes();
-  bus.advanceDone(entry.key); // sale de la cola al empezar a sonar
-  pendingFadeIn = true; // cuando empiece a sonar, el volumen sube de 0 a 100
-  try { player.setVolume(0); } catch (e) {}
-  player.loadVideoById(entry.id);
-  bus.setNow(entry);
-  renderNow();
+  if (startingEntry) return;
+  startingEntry = true;
+  try {
+    document.getElementById('idle').classList.add('hidden');
+    document.getElementById('yt').classList.remove('hidden'); // visible ANTES de reproducir
+    bus.clearVotes();
+    bus.advanceDone(entry.key); // sale de la cola al empezar a sonar
+    pendingFadeIn = true; // cuando empiece a sonar, el volumen sube de 0 a 100
+    try { player.setVolume(0); } catch (e) {}
+    player.loadVideoById(entry.id);
+    bus.setNow(entry);
+    renderNow();
+  } finally {
+    startingEntry = false;
+  }
 }
 
 function advance() {
@@ -348,7 +437,7 @@ bus.onState(function (st) {
   var vcount = st.skipVotes ? Object.keys(st.skipVotes).length : 0;
   if (started && st.now && vcount >= VOTES_TO_SKIP) { advance(); return; }
   // Si no suena nada y hay cola, arrancar (tras el gesto inicial)
-  if (started && !st.now && st.queue.length && !transitioning) {
+  if (started && !st.now && st.queue.length && !transitioning && !startingEntry) {
     var ordered = mixedOrder(st.queue, null);
     beginEntry(ordered[0]);
   }
@@ -365,6 +454,114 @@ progressTimer = setInterval(function () {
   // empezar la bajada de volumen justo antes del final en canciones largas
   if (dur > 30 && dur - cur <= (FADE_MS / 1000 + 0.5) && !transitioning) advance();
 }, 500);
+
+/* ---------- modos: party (invitados por QR) / local (listas del anfitrión) ----------
+   En local el anfitrión busca y pide él mismo y gestiona sus listas; la sala
+   sigue existiendo (un invitado con el enlace podría entrar), así que para
+   uso en solitario basta con no compartir el QR. */
+var mode = localStorage.getItem('mf-player-mode') || 'party';
+function renderMode() {
+  var local = mode === 'local';
+  document.getElementById('btn-mode').textContent = local ? 'Modo: Local' : 'Modo: Party';
+  document.getElementById('card-qr').classList.toggle('hidden', local);
+  document.getElementById('card-search').classList.toggle('hidden', !local);
+  document.getElementById('card-lists').classList.toggle('hidden', !local);
+}
+document.getElementById('btn-mode').addEventListener('click', function () {
+  mode = mode === 'party' ? 'local' : 'party';
+  localStorage.setItem('mf-player-mode', mode);
+  renderMode();
+});
+
+/* ---------- búsqueda del anfitrión ----------
+   searchMusic decide el backend: API key de YouTube si hay en config.js
+   (fiable), si no, instancias Invidious públicas (sin clave, frágil). */
+function hostAddTrack(t, btn) {
+  bus.add({ id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur, genre: t.genre, addedBy: 'Anfitrión' })
+    .then(function () { if (btn) { btn.textContent = '✓'; btn.disabled = true; } })
+    .catch(function (e) { if (btn) { btn.textContent = (e && e.message) || 'Error'; } });
+}
+function renderHostResults(tracks) {
+  var out = document.getElementById('hostresults');
+  out.innerHTML = '';
+  if (!tracks.length) { out.innerHTML = '<div style="color:var(--dim);font-size:12px;padding:6px 0">Sin resultados.</div>'; return; }
+  tracks.slice(0, 6).forEach(function (t) {
+    var d = document.createElement('div');
+    d.className = 'qrow';
+    d.innerHTML = '<img src="' + S.esc(t.thumb || '') + '" alt="" loading="lazy">' +
+      '<div class="q-meta"><div class="q-title">' + S.esc(t.title) + '</div>' +
+      '<div class="q-sub">' + S.esc(t.channel) + (t.dur ? ' · ' + S.fmtDur(t.dur) : '') + '</div></div>';
+    var b = document.createElement('button');
+    b.className = 'cbtn hbtn'; b.textContent = '+ Cola';
+    b.addEventListener('click', function () { hostAddTrack(t, b); });
+    d.appendChild(b);
+    out.appendChild(d);
+  });
+}
+function doHostSearch() {
+  var q = (document.getElementById('hostq').value || '').trim();
+  if (!q) return;
+  document.getElementById('hostresults').innerHTML = '<div style="color:var(--dim);font-size:12px;padding:6px 0">Buscando…</div>';
+  S.searchMusic(q, CFG).then(renderHostResults).catch(function (e) {
+    document.getElementById('hostresults').innerHTML =
+      '<div style="color:var(--dim);font-size:12px;padding:6px 0">' + S.esc((e && e.message) || 'Error buscando') + '</div>';
+  });
+}
+document.getElementById('hostgo').addEventListener('click', doHostSearch);
+document.getElementById('hostq').addEventListener('keydown', function (e) { if (e.key === 'Enter') doHostSearch(); });
+
+/* ---------- listas del anfitrión (localStorage de este navegador) ---------- */
+function loadLists() { try { return JSON.parse(localStorage.getItem('mf-playlists') || '{}'); } catch (e) { return {}; } }
+function saveLists(l) { localStorage.setItem('mf-playlists', JSON.stringify(l)); }
+/* Las reglas de Firebase exigen 3 s entre altas del mismo usuario: al
+   cargar una lista las canciones entran espaciadas (en modo local, al momento). */
+function addListTracks(tracks) {
+  var i = 0;
+  (function step() {
+    if (i >= tracks.length) return;
+    var t = tracks[i++];
+    bus.add({ id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur, genre: t.genre, addedBy: t.addedBy || 'Anfitrión' })
+      .catch(function () {});
+    setTimeout(step, bus.mode === 'firebase' ? 3300 : 60);
+  })();
+}
+function renderLists() {
+  var lists = loadLists();
+  var box = document.getElementById('listrows');
+  box.innerHTML = '';
+  var names = Object.keys(lists);
+  if (!names.length) {
+    box.innerHTML = '<div style="color:var(--dim);font-size:12px">Sin listas todavía: llena la cola y pulsa "Guardar cola".</div>';
+    return;
+  }
+  names.forEach(function (n) {
+    var d = document.createElement('div');
+    d.className = 'qrow';
+    d.innerHTML = '<div class="q-meta"><div class="q-title">' + S.esc(n) + '</div>' +
+      '<div class="q-sub">' + lists[n].length + ' canciones</div></div>';
+    var b = document.createElement('button');
+    b.className = 'cbtn hbtn'; b.textContent = 'A cola';
+    b.addEventListener('click', function () { addListTracks(lists[n]); });
+    var x = document.createElement('button');
+    x.className = 'cbtn hbtn'; x.textContent = '✕';
+    x.addEventListener('click', function () { var l = loadLists(); delete l[n]; saveLists(l); renderLists(); });
+    d.appendChild(b); d.appendChild(x);
+    box.appendChild(d);
+  });
+}
+document.getElementById('savelist').addEventListener('click', function () {
+  var n = (document.getElementById('listname').value || '').trim();
+  if (!n || !state.queue.length) return;
+  var l = loadLists();
+  l[n] = state.queue.map(function (t) {
+    return { id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur, genre: t.genre, addedBy: t.addedBy };
+  });
+  saveLists(l);
+  document.getElementById('listname').value = '';
+  renderLists();
+});
+renderLists();
+renderMode();
 
 /* ---------- botones ---------- */
 document.getElementById('btn-start').addEventListener('click', function () {

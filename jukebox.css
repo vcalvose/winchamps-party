@@ -1,0 +1,29 @@
+/* WinChampS · tema "jukebox": wurlitzer de los 50, madera y ámbar.
+   Se activa con  theme: 'jukebox'  en config.js  (o ?theme=jukebox en la URL). */
+:root {
+  --bg:#160b05; --panel:#33200f; --bevel-hi:#6b4a26; --bevel-lo:#0d0602;
+  --lcd:#201204; --cyan:#ffb347; --glow:rgba(255,179,71,.35);
+  --purple:#ff6b4a; --glow2:rgba(255,107,74,.4); --text:#f7e8d0; --dim:#c9a17a;
+}
+body { background:radial-gradient(1200px 700px at 50% -10%, #2b1608, var(--bg));
+  font-family:Georgia,"Times New Roman",serif; }
+.lcd-panel::after { display:none; }
+.lcd-panel { border:2px solid #6b4a26; box-shadow:inset 0 0 30px rgba(0,0,0,.75), 0 2px 0 #6b4a26; }
+.card { border:2px solid #6b4a26; box-shadow:0 2px 0 #0d0602; }
+.btn-bevel, .cbtn { background:linear-gradient(180deg,#ffd28a,#e89b3c); color:#3a1e05;
+  text-shadow:none; border-radius:10px; border:1px solid #6b4a26;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.55), inset -2px -2px 0 rgba(0,0,0,.3); }
+.btn-bevel:active, .cbtn:active { box-shadow:inset -2px -2px 0 rgba(255,255,255,.4), inset 2px 2px 0 rgba(0,0,0,.3); }
+.cbtn.primary { background:linear-gradient(180deg,#ff8a6b,#e04a2c); color:#fff7ec; }
+.cbtn:disabled, .addbtn:disabled { color:#8a6a4a; }
+.searchbox input { background:#201204; box-shadow:inset 0 0 0 2px #0d0602, inset 0 4px 12px rgba(0,0,0,.7);
+  color:#ffd28a; }
+.searchbox input::placeholder { color:#8a6a4a; }
+.track, .qrow { border-bottom-color:#3a2410; }
+.track:hover { background:#241608; }
+.track img, .qrow img, .now img { background:#33200f; }
+#roombadge b { color:#ffd28a; }
+.notice { background:#241608; border-color:#6b4a26; color:#e8c896; }
+.notice.warn { background:#2a1408; border-color:#8a5d26; color:#f0c46c; }
+#toast { background:#ffb347; color:#3a1e05; box-shadow:0 4px 16px rgba(0,0,0,.6); }
+.spinner { border-color:#6b4a26; border-top-color:#ffb347; }

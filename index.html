@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d0518">
 <title>WinChampS Party Music · pide tu canción</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
 <style>
   :root {
     --bg:#0d0518; --panel:#2a1240; --bevel-hi:#5a2a86; --bevel-lo:#0a0416;
@@ -12,6 +13,7 @@
     --purple:#e26bff; --glow2:rgba(226,107,255,.55); --text:#e8e0ff; --dim:#9d8fc2;
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  .sbolt polygon, #idle svg polygon { fill:var(--cyan); }
   body { background:radial-gradient(1200px 700px at 50% -10%, #1c0b30, var(--bg)); color:var(--text);
     font-family:"Courier New","DejaVu Sans Mono",monospace; font-size:15px; min-height:100vh; }
   button { font:inherit; color:inherit; background:none; border:none; cursor:pointer; }
@@ -71,6 +73,22 @@
     border-radius:50%; animation:sp .8s linear infinite; }
   @keyframes sp { to { transform:rotate(360deg); } }
 </style>
+<script src="config.js"></script>
+<script>
+/* Tema visual opcional: theme:'spotify' en config.js o ?theme=spotify en la
+   URL (la URL manda, para probar sin tocar nada). Carga themes/<tema>.css
+   tras los estilos base; sin tema, el diseño neón de siempre. */
+(function () {
+  var m = location.search.match(/[?&]theme=([a-zA-Z0-9-]+)/);
+  var t = (m && m[1]) || (window.JUKEBOX_CONFIG || {}).theme || '';
+  t = String(t).toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(t)) return;
+  var l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'themes/' + t + '.css';
+  document.head.appendChild(l);
+})();
+</script>
 </head>
 <body>
 <div id="app">
@@ -85,7 +103,38 @@
   <div id="queue"></div>
 </div>
 <div id="toast"></div>
-<script src="config.js"></script>
+<script>
+/* Aviso visible si config.js no ha cargado (casi siempre por un error de
+   sintaxis al pegar las claves) o si Firebase está a medias. Antes la app
+   caía en silencio al modo local y la cola no se compartía con nadie. */
+(function () {
+  var msg = null, cfg = window.JUKEBOX_CONFIG;
+  if (typeof cfg === 'undefined') {
+    msg = 'ERROR EN config.js: el archivo no se ha cargado, casi seguro por un error de sintaxis al editarlo '
+        + '(cada valor va entre comillas simples y cada línea termina en coma). Mientras tanto la app funciona '
+        + 'en MODO LOCAL de pruebas: la cola NO se comparte con los invitados. Corrige config.js, súbelo y recarga.';
+  } else if (cfg.firebase) {
+    var fb = cfg.firebase;
+    if (!fb.apiKey || !fb.databaseURL || String(fb.apiKey).indexOf('AIza') !== 0
+        || String(fb.databaseURL).indexOf('tu-proyecto') !== -1) {
+      msg = 'config.js: la configuración de Firebase está incompleta o tiene valores de ejemplo. '
+          + 'La app funciona en MODO LOCAL: la cola NO se comparte con los invitados. '
+          + 'Revisa apiKey, authDomain y databaseURL (README, paso 2).';
+    }
+  }
+  if (msg) {
+    var paint = function () {
+      var d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#4a0d2e;'
+        + 'border:2px solid #ff4d6d;color:#ffd9e0;padding:12px 14px;border-radius:8px;'
+        + 'font:13px/1.5 "Courier New",monospace;white-space:pre-wrap;box-shadow:0 6px 24px rgba(0,0,0,.6);';
+      d.textContent = '\u26A0 ' + msg;
+      document.body.appendChild(d);
+    };
+    if (document.body) paint(); else document.addEventListener('DOMContentLoaded', paint);
+  }
+})();
+</script>
 <script src="shared.js"></script>
 <script>
 'use strict';
@@ -101,7 +150,11 @@ if (!room) {
 }
 if (room) localStorage.setItem('mf-room', room);
 
-var name = (location.search.match(/[?&]name=([^&]+)/) || [])[1];
+// OJO: una var global llamada "name" pisa window.name, que fuerza cadena:
+// si esto vale undefined se convierte en el TEXTO "undefined" (verdadero) y
+// jamás preguntaba el nombre; todos los invitados eran "undefined" y sus
+// votos y límites colisionaban al compartir la misma identidad.
+var name = (location.search.match(/[?&]name=([^&]+)/) || [])[1] || '';
 if (name) name = decodeURIComponent(name);
 if (!name) name = localStorage.getItem('mf-name') || '';
 if (!name) {

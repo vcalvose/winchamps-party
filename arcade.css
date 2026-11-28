@@ -1,0 +1,38 @@
+/* WinChampS · tema "arcade": neón agresivo, bordes duros, sombras machacadas.
+   Se activa con  theme: 'arcade'  en config.js  (o ?theme=arcade en la URL). */
+:root {
+  --bg:#0b0b14; --panel:#1a1a2e; --bevel-hi:#ff2e88; --bevel-lo:#000000;
+  --lcd:#0f0f1c; --cyan:#ffe600; --glow:transparent;
+  --purple:#ff2e88; --glow2:transparent; --text:#e8e8f0; --dim:#8a8aa8;
+}
+body { background:var(--bg);
+  background-image:linear-gradient(rgba(255,46,136,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,46,136,.07) 1px,transparent 1px);
+  background-size:34px 34px;
+  font-family:"Courier New","DejaVu Sans Mono",monospace; font-weight:700; }
+h1, .brand h1 { text-shadow:3px 3px 0 #ff2e88; letter-spacing:2px; }
+.brand h1 .w1, h1 .w1 { text-shadow:3px 3px 0 #ffe600; }
+.brand p, .tag-role { text-shadow:none; }
+.btn-bevel, .cbtn { background:#ffe600; color:#111111; text-shadow:none;
+  border:2px solid #111111; border-radius:0; box-shadow:4px 4px 0 #ff2e88; }
+.btn-bevel:active, .cbtn:active { transform:translate(2px,2px); box-shadow:2px 2px 0 #ff2e88; }
+.cbtn.primary { background:#ff2e88; color:#ffffff; box-shadow:4px 4px 0 #ffe600; }
+.cbtn.primary:active { box-shadow:2px 2px 0 #ffe600; }
+.cbtn:disabled, .addbtn:disabled { color:#555; }
+.card, .lcd-panel { border:2px solid #ff2e88; border-radius:0; box-shadow:6px 6px 0 #000000; }
+.card h2, .section { color:#ffe600; text-shadow:2px 2px 0 #ff2e88; }
+#nowline .nl-label, .now .n-label { color:#ffe600; text-shadow:2px 2px 0 #ff2e88; }
+.searchbox input { background:#0f0f1c; border:2px solid #ffe600; border-radius:0;
+  box-shadow:4px 4px 0 #000000; color:#ffe600; text-shadow:none; }
+.searchbox input::placeholder { color:#6a6a4a; }
+.track, .qrow { border-bottom:2px dashed #2a2a44; }
+.track:hover { background:#16162a; }
+.track img, .qrow img, .now img { background:#1a1a2e; border:2px solid #ff2e88; border-radius:0; }
+.qrow.next .q-title { color:#ffe600; text-shadow:2px 2px 0 #ff2e88; }
+#qr { border-radius:0; border:2px solid #ffe600; box-shadow:4px 4px 0 #000000; }
+#videobox { border:2px solid #ffe600; border-radius:0; box-shadow:6px 6px 0 #000000; }
+.notice { background:#1c0a24; border:2px solid #ff2e88; color:#ffb8d9; border-radius:0; }
+.notice.warn { background:#241408; border-color:#ffe600; color:#ffe9a0; }
+#toast { background:#ffe600; color:#111; border:2px solid #111; border-radius:0; box-shadow:4px 4px 0 #ff2e88; }
+.spinner { border-color:#3a3a55; border-top-color:#ffe600; }
+.eq-live span { box-shadow:none; }

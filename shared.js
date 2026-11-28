@@ -100,8 +100,18 @@
      modo local por BroadcastChannel (reproductor e invitados en el
      MISMO navegador, para probar sin configurar nada). */
 
+  /* Firebase bien configurado = objeto con apiKey y databaseURL reales.
+     Si está a medias (o con los valores de ejemplo), mejor caer al modo
+     local con aviso en pantalla que fallar con un error críptico. */
+  function firebaseCfgOk(fb) {
+    return !!(fb && fb.apiKey && fb.databaseURL
+      && String(fb.apiKey).indexOf('AIza') === 0
+      && String(fb.databaseURL).indexOf('tu-proyecto') === -1);
+  }
+
   function createBus(room, role, config) {
-    if (config && config.firebase) return createFirebaseBus(room, role, config.firebase);
+    if (config && config.firebase && firebaseCfgOk(config.firebase))
+      return createFirebaseBus(room, role, config.firebase);
     return createLocalBus(room, role);
   }
 
@@ -268,12 +278,67 @@
         return Promise.resolve();
       },
       clearVotes: function () {
-        state.skipVotes = {};
-        broadcast({ type: 'state', state: state }); emit();
+        // Idempotente: si no hay votos no emitimos. Los emit() del modo
+        // local son síncronos y los oyentes pueden llamar a clearVotes()
+        // otra vez; sin esta guarda la llamada se repetía sin fin.
+        if (Object.keys(state.skipVotes).length) {
+          state.skipVotes = {};
+          broadcast({ type: 'state', state: state }); emit();
+        }
         return Promise.resolve();
       },
       _state: function () { return state; }
     };
+  }
+
+  /* ---------- búsqueda SIN CLAVE vía instancias Invidious públicas ----------
+     YouTube no manda cabeceras CORS, así que el scraping directo de
+     music.youtube.com (lo que hace Meulify dentro de su WebView nativo)
+     NO es posible desde una página web. El equivalente sin clave son las
+     instancias Invidious públicas con CORS abierto (verificado 28/11/2026
+     con yt.chocolatemoo53.com, access-control-allow-origin: *). Frágil:
+     las instancias van y vienen; la lista es configurable en config.js. */
+  function fetchJson(url, ms) {
+    return new Promise(function (res, rej) {
+      var to = setTimeout(function () { rej(new Error('tiempo de espera agotado')); }, ms || 8000);
+      fetch(url).then(function (r) {
+        clearTimeout(to);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(res, rej);
+    });
+  }
+  var DEFAULT_INVIDIOUS = ['https://yt.chocolatemoo53.com'];
+  function invidiousSearch(q, instances) {
+    var list = (instances && instances.length ? instances : DEFAULT_INVIDIOUS).slice();
+    function tryNext() {
+      if (!list.length) {
+        throw new Error('La búsqueda sin clave no responde ahora (las instancias públicas van y vienen). Inténtalo de nuevo en un rato o pon tu API key de YouTube en config.js.');
+      }
+      var base = String(list.shift()).replace(/\/+$/, '');
+      return fetchJson(base + '/api/v1/search?q=' + encodeURIComponent(q) + '&type=video&page=1', 8000)
+        .then(function (items) {
+          var out = (items || []).filter(function (it) { return it && it.type === 'video' && it.videoId; })
+            .map(function (it) {
+              // portada siempre de i.ytimg.com (directa y sin clave): si la
+              // instancia cae mañana, las miniaturas no se rompen con ella
+              return { id: it.videoId, title: it.title || '', channel: it.author || '', dur: it.lengthSeconds || 0,
+                       thumb: 'https://i.ytimg.com/vi/' + it.videoId + '/mqdefault.jpg' };
+            });
+          if (!out.length) throw new Error('sin vídeos');
+          return out;
+        })
+        .catch(function () { return tryNext(); });
+    }
+    return tryNext();
+  }
+
+  /* Buscador único: con API key usa YouTube Data API (fiable, ~100/día);
+     sin clave, instancias Invidious (gratis, frágil). */
+  function searchMusic(q, cfg) {
+    cfg = cfg || {};
+    if (cfg.youtubeApiKey) return ytSearch(q, cfg.youtubeApiKey);
+    return invidiousSearch(q, cfg.searchInstances);
   }
 
   /* ---------- búsqueda en YouTube Data API v3 ---------- */
@@ -324,6 +389,9 @@
     fbKey: fbKey, parseArtist: parseArtist, fetchGenre: fetchGenre,
     esc: esc, fmtDur: fmtDur, isoToSec: isoToSec, parseVideoId: parseVideoId,
     roomCode: roomCode, createBus: createBus, ytSearch: ytSearch,
+    firebaseCfgOk: firebaseCfgOk,
+    invidiousSearch: invidiousSearch,
+    searchMusic: searchMusic,
     DEMO_TRACKS: DEMO_TRACKS
   };
 });

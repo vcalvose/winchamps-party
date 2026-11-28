@@ -15,6 +15,7 @@ window.JUKEBOX_CONFIG = {
        https://TU-USUARIO.github.io/*  (en Google Cloud → Credenciales).
      - Si la dejas vacía, el buscador funciona en modo demo (canciones
        de muestra) y se pueden pegar enlaces de YouTube directamente. */
+  theme: 'spotify',
   youtubeApiKey: 'AIzaSyCT6uOhHNfIJoTM0mldQBgDD7LlZrE-2L0',
 
   /* 2) FIREBASE (la cola compartida en tiempo real)

@@ -341,6 +341,109 @@
     return invidiousSearch(q, cfg.searchInstances);
   }
 
+  /* ---------- importar listas de YouTube ----------
+     parsePlaylistId acepta un enlace (watch?...&list=..., playlist?list=...,
+     youtu.be/...?list=...) o el ID de la lista a pelo. */
+  function parsePlaylistId(text) {
+    if (!text) return null;
+    text = String(text).trim();
+    var m = text.match(/[?&]list=([A-Za-z0-9_-]{5,})/);
+    if (m) return m[1];
+    if (/^(PL|UU|LL|RD|OLAK5uy|FL|WL)[A-Za-z0-9_-]{3,}$/.test(text)) return text;
+    return null;
+  }
+
+  /* Con API key: playlistItems (hasta 200, páginas de 50) + duraciones en
+     lote + título de la lista. Cuota aproximada: 6-10 unidades por lista. */
+  function ytPlaylist(pid, apiKey) {
+    var tracks = [], pageToken = '', pages = 0, listTitle = '';
+    function page() {
+      var url = 'https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50'
+        + '&playlistId=' + encodeURIComponent(pid) + '&key=' + encodeURIComponent(apiKey)
+        + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+      return fetch(url).then(function (r) {
+        return r.json().then(function (data) {
+          if (!r.ok) {
+            var reason = data && data.error && data.error.errors && data.error.errors[0] && data.error.errors[0].reason;
+            if (reason === 'quotaExceeded') throw new Error('Cuota diaria de la API agotada (se renueva cada día).');
+            if (r.status === 404 || reason === 'playlistNotFound') throw new Error('YouTube no encuentra esa lista. ¿Es pública?');
+            if (r.status === 400) throw new Error('La API key de YouTube no es válida.');
+            throw new Error('Error de la API de YouTube (' + r.status + ').');
+          }
+          (data.items || []).forEach(function (it) {
+            var sn = it.snippet || {};
+            var vid = sn.resourceId && sn.resourceId.videoId;
+            if (!vid || sn.title === 'Deleted video' || sn.title === 'Private video') return;
+            tracks.push({ id: vid, title: sn.title || '', channel: sn.videoOwnerChannelTitle || '',
+                          thumb: 'https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg', dur: 0 });
+          });
+          pageToken = data.nextPageToken || '';
+          pages++;
+          if (pageToken && pages < 4) return page(); // máx. 200 canciones
+        });
+      });
+    }
+    return page().then(function () {
+      if (!tracks.length) throw new Error('Esa lista no tiene vídeos que se puedan importar.');
+      // duraciones en lotes de 50 (opcional: si falla, se quedan a 0)
+      var lots = [];
+      for (var i = 0; i < tracks.length; i += 50) lots.push(tracks.slice(i, i + 50));
+      return Promise.all(lots.map(function (lot) {
+        var ids = lot.map(function (t) { return t.id; }).join(',');
+        return fetch('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=' + ids + '&key=' + encodeURIComponent(apiKey))
+          .then(function (r2) { return r2.ok ? r2.json() : { items: [] }; })
+          .catch(function () { return { items: [] }; })
+          .then(function (d2) {
+            (d2.items || []).forEach(function (v) {
+              lot.forEach(function (t) { if (t.id === v.id) t.dur = isoToSec(v.contentDetails.duration); });
+            });
+          });
+      }));
+    }).then(function () {
+      return fetch('https://www.googleapis.com/youtube/v3/playlists?part=snippet&id=' + encodeURIComponent(pid) + '&key=' + encodeURIComponent(apiKey))
+        .then(function (r3) { return r3.ok ? r3.json() : { items: [] }; })
+        .catch(function () { return { items: [] }; })
+        .then(function (d3) {
+          if (d3.items && d3.items[0] && d3.items[0].snippet) listTitle = d3.items[0].snippet.title || '';
+          return { title: listTitle, tracks: tracks };
+        });
+    });
+  }
+
+  /* Sin clave: la instancia Invidious lo devuelve todo en una llamada. */
+  function invidiousPlaylist(pid, instances) {
+    var list = (instances && instances.length ? instances : DEFAULT_INVIDIOUS).slice();
+    function tryNext() {
+      if (!list.length) {
+        throw new Error('La importación sin clave no responde ahora (las instancias públicas van y vienen). Inténtalo luego o pon tu API key de YouTube en config.js.');
+      }
+      var base = String(list.shift()).replace(/\/+$/, '');
+      return fetchJson(base + '/api/v1/playlists/' + encodeURIComponent(pid), 12000)
+        .then(function (pl) {
+          var vids = (pl && pl.videos) || [];
+          var tracks = vids.filter(function (v) { return v && v.videoId; })
+            .map(function (v) {
+              return { id: v.videoId, title: v.title || '', channel: v.author || '', dur: v.lengthSeconds || 0,
+                       thumb: 'https://i.ytimg.com/vi/' + v.videoId + '/mqdefault.jpg' };
+            });
+          if (!tracks.length) throw new Error('sin vídeos');
+          return { title: (pl && pl.title) || '', tracks: tracks.slice(0, 200) };
+        })
+        .catch(function () { return tryNext(); });
+    }
+    return tryNext();
+  }
+
+  /* Importador único: con API key usa YouTube Data API (fiable);
+     sin clave, instancias Invidious (gratis, frágil). */
+  function importPlaylist(text, cfg) {
+    cfg = cfg || {};
+    var pid = parsePlaylistId(text);
+    if (!pid) return Promise.reject(new Error('Eso no parece un enlace de lista de YouTube. Copia la dirección de la lista completa (la que tiene "list=" en la URL).'));
+    if (cfg.youtubeApiKey) return ytPlaylist(pid, cfg.youtubeApiKey);
+    return invidiousPlaylist(pid, cfg.searchInstances);
+  }
+
   /* ---------- búsqueda en YouTube Data API v3 ---------- */
   function ytSearch(q, apiKey) {
     var url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=15'
@@ -392,6 +495,8 @@
     firebaseCfgOk: firebaseCfgOk,
     invidiousSearch: invidiousSearch,
     searchMusic: searchMusic,
+    parsePlaylistId: parsePlaylistId,
+    importPlaylist: importPlaylist,
     DEMO_TRACKS: DEMO_TRACKS
   };
 });

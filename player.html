@@ -177,10 +177,16 @@
           <input id="listname" type="text" placeholder="Nombre de la lista…">
           <button class="cbtn" id="savelist">Guardar cola</button>
         </div>
+        <div id="hostrow">
+          <input id="importurl" type="text" placeholder="Pega el enlace de una lista de YouTube…">
+          <button class="cbtn" id="importgo">Importar</button>
+        </div>
+        <div id="importmsg" style="color:var(--dim);font-size:12px;margin-bottom:8px"></div>
         <div id="listrows"></div>
       </div>
       <div class="card">
-        <h2>A continuación (orden mezclado)</h2>
+        <h2 style="display:flex;justify-content:space-between;align-items:center;gap:8px">A continuación (orden mezclado)
+          <button class="cbtn hbtn" id="btn-clear" title="Vaciar la cola y parar la música">Reiniciar</button></h2>
         <div id="nextlist"></div>
       </div>
     </div>
@@ -437,7 +443,7 @@ bus.onState(function (st) {
   var vcount = st.skipVotes ? Object.keys(st.skipVotes).length : 0;
   if (started && st.now && vcount >= VOTES_TO_SKIP) { advance(); return; }
   // Si no suena nada y hay cola, arrancar (tras el gesto inicial)
-  if (started && !st.now && st.queue.length && !transitioning && !startingEntry) {
+  if (started && !st.now && st.queue.length && !transitioning && !startingEntry && !clearing) {
     var ordered = mixedOrder(st.queue, null);
     beginEntry(ordered[0]);
   }
@@ -562,6 +568,53 @@ document.getElementById('savelist').addEventListener('click', function () {
 });
 renderLists();
 renderMode();
+
+/* ---------- reiniciar: vaciar la cola y parar, para empezar de nuevo ----------
+   Mientras dura el vaciado, `clearing` frena el arranque automático: las
+   bajadas de Firebase llegan una a una y sin la guarda el reproductor
+   arrancaría la siguiente canción a mitad del borrado. */
+var clearing = false;
+document.getElementById('btn-clear').addEventListener('click', function () {
+  if (clearing || (!state.queue.length && !state.now)) return;
+  if (!confirm('¿Vaciar la cola y parar la música? La sala se queda como nueva.')) return;
+  clearing = true;
+  try { player.stopVideo(); } catch (e) {}
+  document.getElementById('yt').classList.add('hidden');
+  document.getElementById('idle').classList.remove('hidden');
+  setLabel('Esperando');
+  document.getElementById('nl-title').textContent = 'Nada sonando todavía';
+  document.getElementById('nl-sub').textContent = '';
+  bus.clearVotes();
+  bus.setNow(null).catch(function () {});
+  Promise.all(state.queue.slice().map(function (t) {
+    return bus.remove(t.key).catch(function () {});
+  })).then(function () { clearing = false; });
+});
+
+/* ---------- importar listas de YouTube (modo local) ----------
+   Con API key usa la Data API oficial; sin clave, instancias Invidious.
+   Se guarda como una lista más de "Mis listas" (nombre del campo o el
+   título de la lista de YouTube). */
+document.getElementById('importgo').addEventListener('click', function () {
+  var url = (document.getElementById('importurl').value || '').trim();
+  var msg = document.getElementById('importmsg');
+  if (!url) return;
+  msg.textContent = 'Importando…';
+  S.importPlaylist(url, CFG).then(function (r) {
+    var name = (document.getElementById('listname').value || '').trim() || r.title || 'Lista de YouTube';
+    var l = loadLists();
+    l[name] = r.tracks.map(function (t) {
+      return { id: t.id, title: t.title, channel: t.channel, thumb: t.thumb, dur: t.dur };
+    });
+    saveLists(l);
+    renderLists();
+    document.getElementById('importurl').value = '';
+    document.getElementById('listname').value = '';
+    msg.textContent = 'Importada "' + name + '" con ' + r.tracks.length + ' canciones. Pulsa "A cola" para cargarla.';
+  }).catch(function (e) {
+    msg.textContent = (e && e.message) || 'No se pudo importar la lista.';
+  });
+});
 
 /* ---------- botones ---------- */
 document.getElementById('btn-start').addEventListener('click', function () {

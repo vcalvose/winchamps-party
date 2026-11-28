@@ -76,13 +76,14 @@
 <script src="config.js"></script>
 <script>
 /* Tema visual opcional: theme:'spotify' en config.js o ?theme=spotify en la
-   URL (la URL manda, para probar sin tocar nada). Carga themes/<tema>.css
+   URL (la URL manda, para probar sin tocar nada). Sin ninguna de las dos,
+   el tema por defecto es 'spotify'. Carga themes/<tema>.css
    tras los estilos base; sin tema, el diseño neón de siempre. */
 (function () {
   var m = location.search.match(/[?&]theme=([a-zA-Z0-9-]+)/);
-  var t = (m && m[1]) || (window.JUKEBOX_CONFIG || {}).theme || '';
+  var t = (m && m[1]) || (window.JUKEBOX_CONFIG || {}).theme || 'spotify';
   t = String(t).toLowerCase();
-  if (!/^[a-z0-9-]+$/.test(t)) return;
+  if (!/^[a-z0-9-]+$/.test(t) || t === 'neon') return; // 'neon' = diseño base, sin CSS extra
   var l = document.createElement('link');
   l.rel = 'stylesheet';
   l.href = 'themes/' + t + '.css';

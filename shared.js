@@ -115,6 +115,18 @@
     return createLocalBus(room, role);
   }
 
+  /* Firebase rechaza cualquier valor undefined dentro de un update/set
+     ("values argument contains undefined"). Las canciones importadas no
+     traen género y las de búsqueda pueden no traer duración, así que se
+     limpia todo campo undefined/null ANTES de cada escritura. */
+  function cleanTrack(t) {
+    var out = {};
+    Object.keys(t || {}).forEach(function (k) {
+      if (t[k] !== undefined && t[k] !== null) out[k] = t[k];
+    });
+    return out;
+  }
+
   function createFirebaseBus(room, role, fbConfig) {
     var listeners = [], db = null, ref = null, uid = null;
     function loadScript(src) {
@@ -173,6 +185,7 @@
       myVoteKey: function (name) { return uid || fbKey(name); },
       add: function (t) {
         return authP.then(function () {
+          t = cleanTrack(t);
           t.ts = Date.now();
           t.uid = uid;
           // Límite de ritmo: primero se sella la marca de tiempo personal y
@@ -194,7 +207,7 @@
       remove: function (key) {
         return authP.then(function () { return ref.child('queue/' + key).remove(); }).then(decCount);
       },
-      setNow: function (entry) { return authP.then(function () { return ref.child('now').set(entry); }); },
+      setNow: function (entry) { return authP.then(function () { return ref.child('now').set(entry ? cleanTrack(entry) : null); }); },
       advanceDone: function (key) {
         return authP.then(function () { return ref.child('queue/' + key).remove(); }).then(decCount);
       },
@@ -495,6 +508,7 @@
     firebaseCfgOk: firebaseCfgOk,
     invidiousSearch: invidiousSearch,
     searchMusic: searchMusic,
+    cleanTrack: cleanTrack,
     parsePlaylistId: parsePlaylistId,
     importPlaylist: importPlaylist,
     DEMO_TRACKS: DEMO_TRACKS
